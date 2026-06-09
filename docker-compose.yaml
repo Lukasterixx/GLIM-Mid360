@@ -1,0 +1,49 @@
+services:
+  glim:
+    # Build the image from the Dockerfile in the current directory
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: glim_cyclone
+    container_name: glim_ros2
+    
+    # Network and Permissions
+    network_mode: host
+    ipc: host
+    pid: host
+    privileged: true
+
+    # GPU Support
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    # Environment Variables
+    environment:
+      - DISPLAY=${DISPLAY}
+      - XAUTHORITY=/root/.Xauthority
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - QT_X11_NO_MITSHM=1  # Fix for some Qt GUI rendering issues in Docker
+
+    # Volume Mounts
+    volumes:
+      # X11 Socket for GUI
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/root/.Xauthority:ro
+      # Your specific config path
+      - ${PWD}/glim_config:/glim/config
+      # Sync time for logs
+      - /etc/localtime:/etc/localtime:ro
+
+    # Launch Command
+    command: >
+      run_with_livox.sh
+      ros2 run glim_ros glim_rosnode
+      --ros-args -p config_path:=/glim/config
